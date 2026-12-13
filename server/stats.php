@@ -23,7 +23,7 @@ function kind($ua) {
     return 'Other';
 }
 
-$total = 0; $visitors = []; $days = []; $kinds = []; $agents = []; $recent = [];
+$total = 0; $visitors = []; $agentHits = 0; $agentVisitors = []; $days = []; $kinds = []; $agents = []; $recent = [];
 $fh = @fopen($dataDir . '/hits.tsv', 'r');
 if ($fh) {
     while (($l = fgets($fh)) !== false) {
@@ -37,6 +37,7 @@ if ($fh) {
         $days[$d]['hits']++; $days[$d]['v'][$v] = true;
         $k = kind($ua);
         $kinds[$k] = ($kinds[$k] ?? 0) + 1;
+        if ($k === 'AI agent' || $k === 'Script / tool') { $agentHits++; $agentVisitors[$v] = true; }
         $short = $ua === '' ? '(none)' : substr($ua, 0, 80);
         $agents[$short] = ($agents[$short] ?? 0) + 1;
         $recent[] = [$t, $k, $short];
@@ -44,7 +45,8 @@ if ($fh) {
     }
     fclose($fh);
 }
-krsort($days); arsort($kinds); arsort($agents);
+krsort($days); arsort($kinds);
+$kinds += array_fill_keys(['AI agent', 'Script / tool', 'Browser', 'Bot / crawler', 'Other'], 0); arsort($agents);
 $h = fn($s) => htmlspecialchars($s, ENT_QUOTES);
 ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>kaksik agent.md stats</title>
@@ -56,7 +58,9 @@ td,th{text-align:left;padding:.3rem .5rem;border-bottom:1px solid #eee}th{color:
 </style></head><body>
 <h1>kaksik.error.ee/agent.md</h1>
 <div class="big">
-<div><b><?= $total ?></b>total fetches</div>
+<div style="border-color:#4a7;background:#f3fbf6"><b><?= $agentHits ?></b>agent fetches<br><small>AI agents + scripts/tools</small></div>
+<div style="border-color:#4a7;background:#f3fbf6"><b><?= count($agentVisitors) ?></b>unique agent visitors</div>
+<div><b><?= $total ?></b>total fetches<br><small>incl. browser visits</small></div>
 <div><b><?= count($visitors) ?></b>unique visitors</div>
 <div><b><?= $days[gmdate('Y-m-d')]['hits'] ?? 0 ?></b>fetches today (UTC)</div>
 </div>
