@@ -1,0 +1,4 @@
+# Obsidian app state (personal, changes constantly)
+.obsidian/
+.trash/
+.DS_Store

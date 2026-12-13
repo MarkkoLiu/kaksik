@@ -1,0 +1,26 @@
+name: Deploy to kaksik.error.ee
+
+on:
+  push:
+    branches: [main]
+    paths: ["agent.md"]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.ZONE_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "${{ secrets.ZONE_SSH_PORT || 22 }}" "${{ secrets.ZONE_SSH_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Upload agent.md
+        run: |
+          rsync -avz -e "ssh -i ~/.ssh/deploy_key -p ${{ secrets.ZONE_SSH_PORT || 22 }}" \
+            agent.md \
+            "${{ secrets.ZONE_SSH_USER }}@${{ secrets.ZONE_SSH_HOST }}:${{ secrets.ZONE_DEPLOY_PATH }}/agent.md"
