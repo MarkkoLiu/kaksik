@@ -9,18 +9,31 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      HOST: ${{ secrets.ZONE_SSH_HOST }}
+      USER_NAME: ${{ secrets.ZONE_SSH_USER }}
+      DEPLOY_PATH: ${{ secrets.ZONE_DEPLOY_PATH }}
+      PORT: ${{ secrets.ZONE_SSH_PORT || '22' }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Set up SSH key
+        env:
+          KEY: ${{ secrets.ZONE_SSH_KEY }}
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.ZONE_SSH_KEY }}" > ~/.ssh/deploy_key
+          # strip Windows line endings and stray spaces, make sure it ends with a newline
+          printf '%s\n' "$KEY" | tr -d '\r' | sed 's/[[:space:]]*$//' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -p "${{ secrets.ZONE_SSH_PORT || 22 }}" "${{ secrets.ZONE_SSH_HOST }}" >> ~/.ssh/known_hosts
+          ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null || { echo "ZONE_SSH_KEY is not a valid private key"; exit 1; }
+          HOST=$(echo "$HOST" | xargs)
+          echo "HOST=$HOST" >> "$GITHUB_ENV"
+          ssh-keyscan -T 15 -p "$PORT" "$HOST" >> ~/.ssh/known_hosts || true
+          test -s ~/.ssh/known_hosts || { echo "Could not reach $HOST on port $PORT (Zone may restrict SSH by IP)"; exit 1; }
 
       - name: Upload agent.md
         run: |
-          rsync -avz -e "ssh -i ~/.ssh/deploy_key -p ${{ secrets.ZONE_SSH_PORT || 22 }}" \
-            agent.md \
-            "${{ secrets.ZONE_SSH_USER }}@${{ secrets.ZONE_SSH_HOST }}:${{ secrets.ZONE_DEPLOY_PATH }}/agent.md"
+          USER_NAME=$(echo "$USER_NAME" | xargs)
+          DEPLOY_PATH=$(echo "$DEPLOY_PATH" | xargs)
+          rsync -avz -e "ssh -i ~/.ssh/deploy_key -p $PORT -o ConnectTimeout=20" \
+            agent.md "$USER_NAME@$HOST:$DEPLOY_PATH/agent.md"
