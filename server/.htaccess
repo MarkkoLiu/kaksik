@@ -1,0 +1,4 @@
+RewriteEngine On
+# Count every fetch of agent.md, then serve it unchanged
+RewriteRule ^agent\.md$ serve.php [L]
+RewriteRule ^stats/?$ stats.php [L]
